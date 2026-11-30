@@ -68,7 +68,9 @@ func main() {
 		MaxIdleConnsPerHost: 10,
 		IdleConnTimeout:     90 * time.Second,
 	}
-	if proxyURL != nil {
+	// url.Parse("") is non-nil, so an unset PROXY would install an empty
+	// proxy and silently fail every request: guard on Host.
+	if proxyURL != nil && proxyURL.Host != "" {
 		transport.Proxy = http.ProxyURL(proxyURL)
 	}
 
@@ -165,12 +167,9 @@ func main() {
 					})
 				}
 
-				c.WithTransport(&http.Transport{
-					TLSClientConfig: &tls.Config{InsecureSkipVerify: *insecure},
-					MaxIdleConns: 100,
-					MaxIdleConnsPerHost: 10,
-					IdleConnTimeout: 90 * time.Second,
-				})
+				// One shared transport: per-collector transports threw away
+				// keep-alive, TLS and DNS state between input URLs.
+				c.WithTransport(transport)
 
 				if *timeout == -1 {
 					c.Visit(rawURL)
